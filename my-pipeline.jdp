@@ -3,6 +3,7 @@ pipeline {
     stages {
         stage ('PULL STAGE') {
             steps {
+                git 'https://github.com/chetanraval07/CDEC-B35-jenkins'
                 echo "PULL SUCCESS"
             }
         }
