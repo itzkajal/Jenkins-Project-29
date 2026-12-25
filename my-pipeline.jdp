@@ -1,25 +1,73 @@
+
+
 pipeline {
     agent any
+
+    options {
+        skipDefaultCheckout(true)
+    }
+
     stages {
-        stage ('PULL STAGE') {
+
+        stage('PULL STAGE') {
             steps {
-                git 'https://github.com/chetanraval07/CDEC-B35-jenkins'
-                echo "PULL SUCCESS"
+                git branch: 'master',
+                    url: 'https://github.com/itzkajal/Jenkins-Project-29.git'
+
+                echo 'PULL SUCCESS'
             }
         }
-        stage ('BUILD') {
+
+        stage('BUILD-Maven') {
             steps {
-                echo "BUILD SUCCESS"
+                dir('backend') {
+                    sh 'java -version'
+                    sh 'mvn -version'
+                    sh 'mvn clean package -DskipTests'
+                }
             }
         }
-        stage ('TEST STAGE') {
+
+        stage('TEST-Sonarqube-scan') {
             steps {
-                echo "TEST SUCCESS"
+                withSonarQubeEnv(
+                    installationName: 'sonarqube',
+                    credentialsId: 'sonar-cred'
+                ) {
+                    dir('backend') {
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                            -Dsonar.projectKey=sonarqube-1 \
+                            -Dsonar.projectName=sonarqube-1
+                        '''
+                    }
+                }
+
+                echo 'TEST SUCCESS'
             }
         }
-        stage ('DEPLOY STAGE') {
+
+        stage('QUALITY-GATE') {
             steps {
-                echo "DEPLOY SUCCESS"
+                timeout(time: 10, unit: 'MINUTES') {
+                    script {
+                        def qualityGate = waitForQualityGate(
+                            abortPipeline: true
+                        )
+
+                        if (qualityGate.status != 'OK') {
+                            error "Quality Gate failed: ${qualityGate.status}"
+                        }
+                    }
+                }
+
+                echo 'QUALITY-PASSED'
+            }
+        }
+
+        stage('DEPLOY STAGE') {
+            steps {
+                echo 'DEPLOY SUCCESS'
             }
         }
     }
